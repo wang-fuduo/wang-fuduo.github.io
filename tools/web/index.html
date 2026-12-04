@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>博客文章自动化控制台</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --success: #22c55e;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .container { max-width: 1160px; margin: 0 auto; padding: 24px; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 16px; }
+    header h1 { margin: 0; font-size: 1.5rem; }
+    .badge { background: #0284c733; color: var(--accent); padding: 4px 10px; border-radius: 999px; font-size: 0.85rem; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px; }
+    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+    .card h2 { margin-top: 0; font-size: 1.15rem; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    label { display: block; font-size: 0.9rem; color: var(--muted); margin: 10px 0 4px; }
+    input, select {
+      width: 100%; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: #0f172a; color: var(--text); font-size: 0.95rem;
+    }
+    button {
+      margin-top: 14px; padding: 10px 16px; border: none; border-radius: 8px;
+      background: var(--accent); color: #0f172a; font-weight: 600; cursor: pointer; font-size: 0.95rem;
+    }
+    button:hover { background: var(--accent-hover); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .tab {
+      padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border);
+      background: transparent; color: var(--muted); margin-top: 0; font-size: 0.85rem;
+    }
+    .tab.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+    .post-list { display: flex; flex-direction: column; gap: 10px; max-height: 460px; overflow-y: auto; }
+    .post-item {
+      padding: 12px 14px; border-radius: 8px; background: #0f172a; border: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    .post-title { font-weight: 600; }
+    .post-meta { font-size: 0.82rem; color: var(--muted); }
+    .status { margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: 0.9rem; display: none; white-space: pre-wrap; }
+    .status.ok { display: block; background: #14532d66; border: 1px solid var(--success); color: #bbf7d0; }
+    .status.err { display: block; background: #7f1d1d66; border: 1px solid var(--danger); color: #fecaca; }
+    .row { display: flex; gap: 10px; }
+    .row > div { flex: 1; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>博客文章自动化控制台</h1>
+      <span class="badge" id="totalBadge">加载中...</span>
+    </header>
+
+    <div class="grid">
+      <!-- 技术报告自动生成 -->
+      <section class="card">
+        <h2>技术报告自动生成</h2>
+        <label>输入源类型</label>
+        <select id="genSourceType">
+          <option value="github">个人 GitHub 仓库（URL 或 owner/repo）</option>
+          <option value="local">本地工程文件夹路径</option>
+        </select>
+        <label>仓库地址或本地路径</label>
+        <input id="genSourceValue" placeholder="例如：wang-fuduo/SpaceShip 或 D:\Projects\MyApp" />
+        <div class="row">
+          <div>
+            <label>自定义标题（可选）</label>
+            <input id="genTitle" placeholder="留空则默认使用项目名" />
+          </div>
+          <div>
+            <label>分类（逗号分隔）</label>
+            <input id="genCats" value="技术" />
+          </div>
+        </div>
+        <label>标签（逗号分隔）</label>
+        <input id="genTags" value="项目报告, 开源" />
+        <button id="btnGenerate" onclick="generateReport()">启动自动生成</button>
+        <div id="genStatus" class="status"></div>
+      </section>
+
+      <!-- 生活型文章工具箱 -->
+      <section class="card">
+        <h2>生活型文章工具箱</h2>
+        <label>新建文章标题</label>
+        <input id="initTitle" placeholder="例如：周末城市漫步记录" />
+        <div class="row">
+          <div>
+            <label>分类（逗号分隔）</label>
+            <input id="initCats" value="日常" />
+          </div>
+          <div>
+            <label>标签（逗号分隔）</label>
+            <input id="initTags" value="生活" />
+          </div>
+        </div>
+        <button onclick="initPost()">原地初始化模板</button>
+
+        <hr style="border-color: var(--border); margin: 18px 0;" />
+        <label>从 _drafts/ 导入草稿（自动归档图片并重写路径）</label>
+        <div class="row">
+          <select id="draftSelect"></select>
+          <button style="margin-top: 0; white-space: nowrap;" onclick="importDraft()">一键导入</button>
+        </div>
+        <div id="lifeStatus" class="status"></div>
+      </section>
+    </div>
+
+    <!-- 已有文章与分类 -->
+    <section class="card">
+      <h2>已有文章与分类</h2>
+      <div class="tabs" id="catTabs"></div>
+      <div class="post-list" id="postList"></div>
+    </section>
+  </div>
+
+  <script>
+    let allPosts = [];
+    let activeCat = "全部";
+
+    function splitList(val) {
+      return val.split(/[,，]/).map(s => s.trim()).filter(Boolean);
+    }
+
+    function showStatus(elId, msg, isOk) {
+      const el = document.getElementById(elId);
+      el.textContent = msg;
+      el.className = "status " + (isOk ? "ok" : "err");
+    }
+
+    async function loadPosts() {
+      const res = await fetch("/api/posts");
+      const data = await res.json();
+      allPosts = data.posts || [];
+      document.getElementById("totalBadge").textContent = `共 ${data.total || 0} 篇文章`;
+
+      const tabs = document.getElementById("catTabs");
+      tabs.innerHTML = "";
+      const cats = ["全部", ...Object.keys(data.categories || {})];
+      cats.forEach(cat => {
+        const count = cat === "全部" ? allPosts.length : data.categories[cat];
+        const btn = document.createElement("button");
+        btn.className = "tab" + (cat === activeCat ? " active" : "");
+        btn.textContent = `${cat} (${count})`;
+        btn.onclick = () => { activeCat = cat; renderPosts(); loadPostsTabsState(); };
+        tabs.appendChild(btn);
+      });
+      renderPosts();
+    }
+
+    function loadPostsTabsState() {
+      document.querySelectorAll("#catTabs .tab").forEach(btn => {
+        const name = btn.textContent.replace(/\s*\(\d+\)$/, "");
+        btn.className = "tab" + (name === activeCat ? " active" : "");
+      });
+    }
+
+    function renderPosts() {
+      const list = document.getElementById("postList");
+      const filtered = activeCat === "全部"
+        ? allPosts
+        : allPosts.filter(p => (p.categories || []).includes(activeCat));
+
+      if (!filtered.length) {
+        list.innerHTML = '<div class="post-meta">当前分类下暂无文章</div>';
+        return;
+      }
+
+      list.innerHTML = filtered.map(p => `
+        <div class="post-item">
+          <div>
+            <div class="post-title">${p.title}</div>
+            <div class="post-meta">${p.date.slice(0, 10)} · 分类: ${(p.categories || []).join(", ")} · 标签: ${(p.tags || []).join(", ")}</div>
+          </div>
+          <div class="post-meta">${p.cover ? "已配封面" : "无封面"}</div>
+        </div>
+      `).join("");
+    }
+
+    async function loadDrafts() {
+      const res = await fetch("/api/drafts");
+      const data = await res.json();
+      const sel = document.getElementById("draftSelect");
+      if (!data.drafts || !data.drafts.length) {
+        sel.innerHTML = '<option value="">_drafts/ 下暂无草稿</option>';
+        return;
+      }
+      sel.innerHTML = data.drafts.map(d => `<option value="${d.path}">${d.path}</option>`).join("");
+    }
+
+    async function initPost() {
+      const title = document.getElementById("initTitle").value.trim();
+      if (!title) return showStatus("lifeStatus", "请输入文章标题", false);
+      const res = await fetch("/api/posts/init", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          categories: splitList(document.getElementById("initCats").value),
+          tags: splitList(document.getElementById("initTags").value),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) return showStatus("lifeStatus", data.error || "初始化失败", false);
+      showStatus("lifeStatus", `初始化成功！\n文章：${data.post_path}\n图片目录：${data.assets_dir}`, true);
+      loadPosts();
+    }
+
+    async function importDraft() {
+      const draft_path = document.getElementById("draftSelect").value;
+      if (!draft_path) return showStatus("lifeStatus", "没有可导入的草稿", false);
+      const res = await fetch("/api/posts/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ draft_path }),
+      });
+      const data = await res.json();
+      if (!res.ok) return showStatus("lifeStatus", data.error || "导入失败", false);
+      showStatus("lifeStatus", `导入成功！\n文章：${data.post_path}\n归档图片：${(data.copied_images || []).length} 张`, true);
+      loadPosts();
+    }
+
+    async function generateReport() {
+      const btn = document.getElementById("btnGenerate");
+      const source_type = document.getElementById("genSourceType").value;
+      const source_value = document.getElementById("genSourceValue").value.trim();
+      if (!source_value) return showStatus("genStatus", "请输入 GitHub 仓库或本地工程路径", false);
+
+      btn.disabled = true;
+      showStatus("genStatus", "正在读取工程并生成技术报告，请稍候...", true);
+      try {
+        const res = await fetch("/api/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            source_type,
+            source_value,
+            title: document.getElementById("genTitle").value.trim(),
+            categories: splitList(document.getElementById("genCats").value),
+            tags: splitList(document.getElementById("genTags").value),
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) return showStatus("genStatus", data.error || "生成失败", false);
+        showStatus("genStatus", `技术报告生成并归档成功！\n文章：${data.post_path}\n归档图片：${(data.copied_images || []).length} 张`, true);
+        loadPosts();
+      } catch (e) {
+        showStatus("genStatus", "请求异常：" + e.message, false);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    loadPosts();
+    loadDrafts();
+  </script>
+</body>
+</html>
